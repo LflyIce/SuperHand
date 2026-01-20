@@ -1,9 +1,5 @@
-# offerDetail - 商品属性
-# pieceWeightScale - 包装信息
-# freightInfo - 运费
-# offerId - 商品ID
-# shopBaseInfo - 商家信息
-# skuModel - SKU模型
-# images - 图片
-# gallery 图库
-# mainImage - 商品主图
+from spiders.itemDetail import get_item_detail
+
+if __name__ == '__main__':
+    get_item_detail('825882889808')
+    print('开始')
