@@ -11,15 +11,16 @@ import requests
 
 @dataclass
 class ProductItem:
-    offer_id: str
-    title: str
-    skus: List[Dict[str, Any]] = field(default_factory=list)
-    attributes: List[Dict[str, Any]] = field(default_factory=list)
-    package_info: Dict[str, Any] = field(default_factory=dict)
-    detail: Union[Dict[str, Any], str, None] = None
-    main_images: List[str] = field(default_factory=list)
-    price_ranges: List[Dict[str, Any]] = field(default_factory=list)
-    detail_images: List[str] = field(default_factory=list)
+    offer_id: str  # 商品ID
+    title: str  # 商品标题
+    english_title: str  # 英文标题
+    item_category: str  # 类目
+    skus: List[Dict[str, Any]] = field(default_factory=list)  # 商品规格
+    attributes: List[Dict[str, Any]] = field(default_factory=list)  # 商品属性
+    sku_images: List[Dict[str, str]] = field(default_factory=list)  # 商品sku图片
+    price: float = 0  # 价格
+    main_images: List[str] = field(default_factory=list)  # 商品主图
+    detail_images: List[str] = field(default_factory=list)  # 详情图片
 
 
 def _extract_json(text: str) -> Dict[str, Any]:
@@ -54,6 +55,7 @@ def _locate_embedded_json(html: str) -> Optional[Dict[str, Any]]:
             return _extract_json(m.group(1))
         except Exception:
             # 某些片段含未加引号的数值键等非 JSON 结构，继续尝试下一种
+            print(Exception)
             continue
     return None
 
@@ -93,6 +95,7 @@ def get_item_detail(item_id: str, *, cookies: Optional[Dict[str, str]] = None) -
     response.raise_for_status()
     html = response.text
 
+    # 根据返回值类型提取出json
     payload = _locate_embedded_json(html)
 
     title = ""
@@ -112,22 +115,22 @@ def get_item_detail(item_id: str, *, cookies: Optional[Dict[str, str]] = None) -
         title = _safe_get(offer_detail, "subject") or _safe_get(payload, "globalData", {}).get("title", "")
         offer_id = str(_safe_get(payload, "offerId", item_id))
         attributes = (
-            _safe_get(offer_detail, "attributes", [])
-            or _safe_get(offer_detail, "productFeatureList", [])
-            or []
+                _safe_get(offer_detail, "attributes", [])
+                or _safe_get(offer_detail, "productFeatureList", [])
+                or []
         )
 
         skus_raw = (
-            _safe_get(sku_model, "skuInfoList", [])
-            or _safe_get(sku_model, "skuMapOriginal", [])
+                _safe_get(sku_model, "skuInfoList", [])
+                or _safe_get(sku_model, "skuMapOriginal", [])
         )
         main_images = _safe_get(payload, "mainImage", []) or _safe_get(payload, "images", [])
         price_ranges = _safe_get(payload, "offerPriceRanges", [])
         detail = (
-            _safe_get(offer_detail, "descInfo")
-            or _safe_get(offer_detail, "desc")
-            or _safe_get(offer_detail, "description")
-            or _safe_get(payload, "descInfo")
+                _safe_get(offer_detail, "descInfo")
+                or _safe_get(offer_detail, "desc")
+                or _safe_get(offer_detail, "description")
+                or _safe_get(payload, "descInfo")
         )
 
     # 兜底：正则直接提取关键块
@@ -166,7 +169,8 @@ def get_item_detail(item_id: str, *, cookies: Optional[Dict[str, str]] = None) -
             if piece_info:
                 package_info = {"pieceWeightScale": {"pieceWeightScaleInfo": piece_info}}
     if detail is None:
-        detail = _safe_get(_extract_block(r'"description"\s*:\s*(\{.*?\})', {}), "detailUrl", None) or _extract_block(r'"descInfo"\s*:\s*(\{.*?\})', {})
+        detail = _safe_get(_extract_block(r'"description"\s*:\s*(\{.*?\})', {}), "detailUrl", None) or _extract_block(
+            r'"descInfo"\s*:\s*(\{.*?\})', {})
 
     # 详情图片（从 description.fields.detailUrl 拉取）
     detail_url = None
@@ -191,15 +195,16 @@ def get_item_detail(item_id: str, *, cookies: Optional[Dict[str, str]] = None) -
     piece_list = []
     if isinstance(package_info, dict):
         piece_list = (
-            _safe_get(_safe_get(package_info, "pieceWeightScale", {}), "pieceWeightScaleInfo", [])
-            or _safe_get(package_info, "pieceWeightScaleInfo", [])
+                _safe_get(_safe_get(package_info, "pieceWeightScale", {}), "pieceWeightScaleInfo", [])
+                or _safe_get(package_info, "pieceWeightScaleInfo", [])
         )
     weight_by_sku = {str(p.get("skuId")): p for p in piece_list if p.get("skuId")}
 
     # 阶梯价展示范围
     if price_ranges:
         try:
-            prices = [float(p.get("price") or p.get("discountPrice")) for p in price_ranges if p.get("price") or p.get("discountPrice")]
+            prices = [float(p.get("price") or p.get("discountPrice")) for p in price_ranges if
+                      p.get("price") or p.get("discountPrice")]
             if prices:
                 min_price, max_price = min(prices), max(prices)
                 price_range_display = f"{min_price:.2f}-{max_price:.2f}" if min_price != max_price else f"{min_price:.2f}"
@@ -235,15 +240,15 @@ def get_item_detail(item_id: str, *, cookies: Optional[Dict[str, str]] = None) -
         pack = weight_by_sku.get(sid, {})
         spec_id = str(sku.get("specId") or "")
         sku_price = (
-            sku.get("discountPrice")
-            or sku.get("price")
-            or _find_price_by_spec(spec_id)
-            or price_range_display
+                sku.get("discountPrice")
+                or sku.get("price")
+                or _find_price_by_spec(spec_id)
+                or price_range_display
         )
         # 属性列表与图片匹配
         attrs = []
         for idx, val in enumerate(spec_parts):
-            prop = prop_names[idx] if idx < len(prop_names) else f"prop{idx+1}"
+            prop = prop_names[idx] if idx < len(prop_names) else f"prop{idx + 1}"
             attrs.append({"prop": prop, "value": val})
         image = None
         for val in spec_parts:
