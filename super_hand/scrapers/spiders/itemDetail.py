@@ -530,5 +530,5 @@ def get_item_detail(
 
 
 if __name__ == "__main__":
-    item = get_item_detail("1013651597308")
+    item = get_item_detail("981855363927")
     print(json.dumps(item.__dict__, ensure_ascii=False, indent=2))
