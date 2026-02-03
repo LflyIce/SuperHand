@@ -7,5 +7,5 @@
 # global
 APP_KEY = '4ebbc9190ae410443d65b4c2faca981f'
 APP_SECRET = '4782d2d827276688bf4758bed55dbdd4bbe79a79'
-ACCESS_TOKEN = 'uploo3upqmnyuiqrdqubexnfiq5kxoxhk19arplblqkpb8sjsx8sfdofqgd'
+ACCESS_TOKEN = 'uplyepsglnfhhropcgjh5e1i3lk8e28mmg8gkuuwnsofj6uve4o6v6wxphf'
 BASE_URL = 'https://openapi-b-global.temu.com'
