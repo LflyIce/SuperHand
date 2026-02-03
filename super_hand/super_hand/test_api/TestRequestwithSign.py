@@ -14,8 +14,9 @@ access_token = "uplyepsglnfhhropcgjh5e1i3lk8e28mmg8gkuuwnsofj6uve4o6v6wxphf"
 url = "https://openapi-b-global.temu.com/openapi/router?app_secret=" + app_secret
 
 # Common Params
-type = "bg.local.goods.cats.get"
-# type = "bg.order.list.get"
+# type = "bg.local.goods.cats.get" # Get Categories
+# type = "bg.order.list.get"    # Get Orders
+type = "bg.local.goods.template.get"   # Get Attributes
 version = "V1"
 data_type = "JSON"
 timestamp = int(time.time())
@@ -30,12 +31,13 @@ common_params = {
 }
 
 # Request Params
-parentCatId = 1
-
+parentCatId = 25508
+catId = 25536
 language = "zh-Hans"
 request_params = {
-    "parentCatId": parentCatId,
-    "language": language
+    # "parentCatId": parentCatId,
+    "language": language,
+    "catId": catId
 }
 
 # Before sign Params
