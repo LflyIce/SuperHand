@@ -1,67 +1,69 @@
-from random import random
+import json
+import os
+import time
 
 import requests
-import json
-import time
-import TestSign as testSign
-
-# Korea Test App & Test mall in "Sandbox Test Shops"
-app_secret = "4782d2d827276688bf4758bed55dbdd4bbe79a79"
-app_key = "4ebbc9190ae410443d65b4c2faca981f"
-access_token = "uplyepsglnfhhropcgjh5e1i3lk8e28mmg8gkuuwnsofj6uve4o6v6wxphf"
-
-# Global Endpoints for shops located in Global Region and app registered in Global Region
-url = "https://openapi-b-global.temu.com/openapi/router?app_secret=" + app_secret
-
-# Common Params
-# type = "bg.local.goods.cats.get" # Get Categories
-# type = "bg.order.list.get"    # Get Orders
-type = "bg.local.goods.template.get"   # Get Attributes
-version = "V1"
-data_type = "JSON"
-timestamp = int(time.time())
-
-common_params = {
-    "app_key": app_key,
-    "data_type": data_type,
-    "access_token": access_token,
-    "timestamp": timestamp,
-    "type": type,
-    "version": version
-}
-
-# Request Params
-parentCatId = 25508
-catId = 25536
-language = "zh-Hans"
-request_params = {
-    # "parentCatId": parentCatId,
-    "language": language,
-    "catId": catId
-}
-
-# Before sign Params
-before_sign_request = {**common_params, **request_params}
-
-# Sign the request
-sign = testSign.api_sign_method(app_secret, before_sign_request)
-
-# Initiate an API request
-headers = {
-    "Content-Type": "application/json"
-}
-
-request_payload = {
-    **before_sign_request,
-    "sign": sign
-}
-
-response = requests.post(url, headers=headers, data=json.dumps(request_payload))
 
 try:
-    response_json = response.json()
-    formatted_json = json.dumps(response_json, indent=4, ensure_ascii=False)
-    print(formatted_json)
-except json.JSONDecodeError:
-    print("Response is not in JSON format:")
-    print(response.text)
+    from . import TestSign as testSign
+except ImportError:
+    import TestSign as testSign
+
+
+def _require_env(name: str) -> str:
+    value = os.getenv(name, "").strip()
+    if not value:
+        raise RuntimeError(f"Missing required environment variable: {name}")
+    return value
+
+
+def main() -> None:
+    app_secret = _require_env("TEMU_APP_SECRET")
+    app_key = _require_env("TEMU_APP_KEY")
+    access_token = _require_env("TEMU_ACCESS_TOKEN")
+    base_url = os.getenv("TEMU_BASE_URL", "https://openapi-b-global.temu.com").strip()
+
+    url = f"{base_url.rstrip('/')}/openapi/router?app_secret={app_secret}"
+    api_type = "bg.local.goods.template.get"
+    version = "V1"
+    data_type = "JSON"
+    timestamp = int(time.time())
+
+    common_params = {
+        "app_key": app_key,
+        "data_type": data_type,
+        "access_token": access_token,
+        "timestamp": timestamp,
+        "type": api_type,
+        "version": version,
+    }
+
+    request_params = {
+        "language": "zh-Hans",
+        "catId": 25536,
+    }
+
+    before_sign_request = {**common_params, **request_params}
+    sign = testSign.api_sign_method(app_secret, before_sign_request)
+
+    headers = {
+        "Content-Type": "application/json",
+    }
+
+    request_payload = {
+        **before_sign_request,
+        "sign": sign,
+    }
+
+    response = requests.post(url, headers=headers, data=json.dumps(request_payload), timeout=30)
+
+    try:
+        response_json = response.json()
+        print(json.dumps(response_json, indent=4, ensure_ascii=False))
+    except json.JSONDecodeError:
+        print("Response is not in JSON format:")
+        print(response.text)
+
+
+if __name__ == "__main__":
+    main()

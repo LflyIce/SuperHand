@@ -13,11 +13,11 @@ log = logging.getLogger(__name__)
 class BaseClient(object):
     method = 'GET'
 
-    def __init__(self, app_key, app_secret, access_token, base_url: str, debug = False):
+    def __init__(self, app_key, app_secret, access_token, base_url: str, debug=False):
         self.app_key = app_key
         self.app_secret = app_secret
         self.access_token = access_token
-        self.base_url = base_url
+        self.base_url = base_url.strip()
         self.debug = debug
         self.headers = {
             "content-type": "application/json;charset=UTF-8",
@@ -43,9 +43,12 @@ class BaseClient(object):
         return sign
 
     def _api_url(self):
-        return self.base_url + '/openapi/router'
+        normalized = self.base_url.rstrip("/")
+        if normalized.endswith("/openapi/router"):
+            return normalized
+        return f"{normalized}/openapi/router"
 
-    def _params(self, api_type, extra_params={}):
+    def _params(self, api_type, extra_params=None):
         params = {
             'type': api_type,
             'app_key': self.app_key,
@@ -61,9 +64,10 @@ class BaseClient(object):
         return params
 
     def request(self, data: dict = None) -> ApiResponse:
-        api_type = data.pop('path')
-        method = data.pop('method')
-        data = self._params(api_type, data)
+        payload = dict(data or {})
+        api_type = payload.pop('path')
+        method = payload.pop('method')
+        data = self._params(api_type, payload)
         if method.upper() == "GET":
             response = requests.get(url=self._api_url(), headers=self.headers, params=data)
         else:

@@ -1,5 +1,5 @@
-from temu_api.api.base import BaseAPI
-from temu_api.utils.helpers import action
+from .base import BaseAPI
+from ..utils.helpers import action
 
 
 class Product(BaseAPI):

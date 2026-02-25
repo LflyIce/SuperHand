@@ -10,6 +10,13 @@ import json
 import re
 import requests
 
+
+def _new_session(use_env_proxy: bool = False) -> requests.Session:
+    session = requests.Session()
+    session.trust_env = use_env_proxy
+    return session
+
+
 @dataclass
 class ProductItem:
     """
@@ -202,7 +209,7 @@ def _locate_embedded_json(html: str) -> Optional[Dict[str, Any]]:
     return None
 
 
-def _extract_detail_images(detail_url: Optional[str]) -> List[str]:
+def _extract_detail_images(detail_url: Optional[str], *, use_env_proxy: bool = False) -> List[str]:
     """
     从详情页URL提取图片链接
     
@@ -215,7 +222,8 @@ def _extract_detail_images(detail_url: Optional[str]) -> List[str]:
     if not detail_url:
         return []
     try:
-        resp = requests.get(detail_url, timeout=10)
+        session = _new_session(use_env_proxy=use_env_proxy)
+        resp = session.get(detail_url, timeout=10)
         resp.raise_for_status()
         html = resp.text.replace("\\/", "/")
         img_urls = re.findall(r'src=\\"([^"]*)\\"', html, re.I)
@@ -269,6 +277,7 @@ def get_item_detail(
         cookies: Optional[Dict[str, str]] = None,
         cookie_str: Optional[str] = None,
         timeout: int = 10,
+        use_env_proxy: bool = False,
 ) -> ProductItem:
     """
     获取1688商品详情
@@ -297,9 +306,10 @@ def get_item_detail(
         "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 "
                       "Safari/537.36",
         "referer": "https://detail.1688.com/",
+        "cookie": "arms_uid=c016660d-c438-4762-be02-e358d9e71f68; taklid=3ec0deab90b24b85aa1175af00874347; _bl_uid=5wmq0j7ji2b6UhwkveCRl2eoIj3m; tracknick=; inquiry_preference=webIM; __mwb_logon_id__=tb108835773982; mwb=tm; xlly_s=1; _samesite_flag_=true; cookie2=19133b5886f7c510ebd03f8536dff160; t=aa899ad122fab898b13a7c34b9ccf9cc; _tb_token_=7e7763fabb0ee; __last_loginid__=b2b-2221060452947b7918; __last_memberid__=b2b-2221060452947b7918; cottoncradle_grayscaleNotHit=1; is_identity=buyer; callClientScheme=ali1688im%3Asendmsg; ali_apache_tracktmp=c_w_signed=Y; tb356624941_grayscaleNotHit=1; cookie1=WqH3T%2BqAAuQ4UuhhBeMdggWKknZvy94eV3UmKt5MwcA%3D; cookie17=UUpgTs84Knt0CV0PKw%3D%3D; sgcookie=E100b2FVxECchJPdqRLZ%2BcnQOZmheLpS4KvzBtnqDDKhQz4lIyRkdI8VB8YhP%2FpgR4nWWYiBV9dAAVRDB%2FCQbv3XhjfbSA6DkbDVEL1Yr7GHv58%3D; sg=28e; csg=434f7fa4; lid=tb108835773982; unb=2218684551508; uc4=nk4=0%40FY4PbIuoBkRS2Jfv9EbQJDZHpdRnKYyHBA%3D%3D&id4=0%40U2gqwYZghGaFJ4kjr8tkWwqd2TaBaSrI; _nk_=tb108835773982; __cn_logon__=true; __cn_logon_id__=tb108835773982; ali_apache_track=c_mid=b2b-2218684551508b5aaf|c_lid=tb108835773982|c_ms=1; last_mid=b2b-2218684551508b5aaf; _csrf_token=1771997161004; leftMenuLastMode=COLLAPSE; leftMenuModeTip=shown; plugin_home_downLoad_cookie=%E4%B8%8B%E8%BD%BD%E6%8F%92%E4%BB%B6; tb108835773982_grayscaleNotHit=1; keywordsHistory=%E6%B4%BB%E9%A1%B5%E5%8F%91%E5%A4%B9%E5%B1%95%E7%A4%BA%E7%9B%B8%E5%86%8C%E6%AF%9B%E6%AF%A1%E5%A4%B4%E9%A5%B0%E6%94%B6%E7%BA%B3%E5%84%BF%E7%AB%A5%E5%8F%AF%E7%88%B1%E5%A4%B9%E5%AD%90%E5%A4%B4%E7%BB%B3%E5%8C%85%E5%82%A8%E7%89%A9%E4%BE%BF%E6%90%BA%E6%94%B6%E7%BA%B3%E5%86%8C; mtop_partitioned_detect=1; _m_h5_tk=b1165cd841114f3757a6de2bb2b66cb4_1772011816344; _m_h5_tk_enc=db2b8ee4f5bc17e8f7dd45491b7430a6; cna=MSDRIVYKgxsBASQOA6LvD9Fc; x5sec=7b22733b32223a2235656361323437353765353831333262222c22617365727665723b33223a22307c434933432b73774745492f676e3744352f2f2f2f2f774561447a49794d5467324f4451314e5445314d4467374e43494b59324677633278705a4756324d6a4477756f6d7742413d3d227d; union={'amug_biz':'comad','amug_fl_src':'sem_baidu','creative_url':'https%3A%2F%2Fwww.1688.com%2Fzw%2Fhamlet.html%3Fscene%3D6%26cosite%3Dbaidujj_pz%26location%3Dre%26trackid%3D885662561117990122602%26','creative_time':1772003747056}; JSESSIONID=363F53276C510D300B7AAFB897C5C27E; _user_vitals_session_data_={'user_line_track':true,'ul_session_id':'380tb43z9fk','last_page_id':'detail.1688.com%2F4k41y5usclh'}; isg=BGVlUKvPYPpy3YTy5R5Xy-k-dCGfohk0cTuuDmdKIRyrfoXwL_IpBPMMCuII5THs; tfstk=g-GoVx4skYy7-qs2sMPWhpiwYzJxN7NQcDCLvWEe3orj9YEpFBY3myXFY6uUxDmYcuHpRUwEmzUOYa5zzqy47PXFY2lL8XmbaJM8vuE3t2iMkhd964g7O7-9XCnbGIdTazWFUy8U3zUykzSDrhk0OW-9Dy8qi5VIqdYgUuW4uoahaayrYo74WozFUWoU0-zaWgPUTD80uyUGzzWzzSW48orUTWoEuE4Q0yPUTDu2oyM9RLqSTjl2jQd4z8yWsbzuEluz443-g9yVFqEc96hmnkZw9ofFTj4r84Ayr1vLbAZ8Bli2M_Vnuym0BYxGZD0E5vymtg8-b2oSi7NMpUwi3xHTExxPtoh8-RPUnw5EoWkzLXVw_i4j34HEN0bhTzG-6Jq_ne5QpSlTQAolRFg4ayoQCXK1NuuE5fMTsQj_rxugigSf3OyjH6a2JjWCd8zbolKf9hoks9cEoEYcQeezlzZ9oEXB88zbSlLDoORLUra7X"
     }
 
-    session = requests.Session()
+    session = _new_session(use_env_proxy=use_env_proxy)
     session.headers.update(headers)
 
     merged_cookies = {}
@@ -420,9 +430,9 @@ def get_item_detail(
     if detail_url is None:
         detail_images_url = re.search(r'"offerDetail"\s*:\s*\{[^}]*?"detailUrl"\s*:\s*"([^"]*)"', html)
         if detail_images_url:
-            detail_images = _extract_detail_images(detail_images_url.group(1))
+            detail_images = _extract_detail_images(detail_images_url.group(1), use_env_proxy=use_env_proxy)
     else:
-        detail_images = _extract_detail_images(detail_url)
+        detail_images = _extract_detail_images(detail_url, use_env_proxy=use_env_proxy)
 
     if not item_detail:
         item_detail = _extract_block(r'"featureAttributes"\s*:\s*(\[[^\]]+\])', [])
@@ -530,5 +540,5 @@ def get_item_detail(
 
 
 if __name__ == "__main__":
-    item = get_item_detail("981855363927")
+    item = get_item_detail("1017147276055")
     print(json.dumps(item.__dict__, ensure_ascii=False, indent=2))

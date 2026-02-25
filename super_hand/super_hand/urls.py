@@ -16,7 +16,9 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
+from scrapers.base import item_detail_api
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/item-detail/', item_detail_api),
 ]

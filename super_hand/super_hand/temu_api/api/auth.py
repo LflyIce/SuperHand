@@ -1,6 +1,6 @@
-from temu_api.api.base import BaseAPI
-from temu_api.utils.api_response import ApiResponse
-from temu_api.utils.helpers import action
+from .base import BaseAPI
+from ..utils.api_response import ApiResponse
+from ..utils.helpers import action
 
 
 class Auth(BaseAPI):
