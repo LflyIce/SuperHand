@@ -1,24 +1,15 @@
-"""
-URL configuration for super_hand project.
-
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/4.2/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
-"""
+"""super_hand 项目路由配置。"""
 from django.contrib import admin
 from django.urls import path
 from scrapers.base import item_detail_api
+from super_hand.temu_views import temu_invoke_api, temu_method_catalog_api
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    # 1688 商品详情抓取接口。
     path('api/item-detail/', item_detail_api),
+    # Temu 方法目录查询接口。
+    path('api/temu/methods/', temu_method_catalog_api),
+    # Temu 通用方法调用接口。
+    path('api/temu/invoke/', temu_invoke_api),
 ]
