@@ -5,18 +5,18 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from django.http import JsonResponse
+from django.urls import path
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from super_hand.utils.auth import build_client
 
-
-# Temu SDK 包装方法源码目录，用于动态生成方法目录。
+# Temu SDK 包装方法源码目录，用于动态生成方法目录和独立路由。
 API_SOURCE_DIR = Path(__file__).resolve().parent / "temu_api" / "api"
 
 
 def _parse_json_body(request) -> Dict[str, Any]:
-    """将请求体解析为 JSON。空请求体返回空字典。"""
+    """将请求体解析为 JSON，空请求体返回空字典。"""
     if not request.body:
         return {}
     try:
@@ -27,19 +27,15 @@ def _parse_json_body(request) -> Dict[str, Any]:
 
 def _arg_names(args_node: ast.arguments) -> List[str]:
     """提取函数参数名，排除 self。"""
-    arg_list = [a.arg for a in args_node.args if a.arg != "self"]
-    return arg_list
+    return [a.arg for a in args_node.args if a.arg != "self"]
 
 
-def _arg_defaults(args_node: ast.arguments) -> Dict[str, bool]:
-    """根据默认值计算参数是否必填，返回 {参数名: 是否必填}。"""
+def _arg_required_map(args_node: ast.arguments) -> Dict[str, bool]:
+    """根据默认值推断参数是否必填，返回 {参数名: 是否必填}。"""
     names = _arg_names(args_node)
     defaults = args_node.defaults or []
     required_count = len(names) - len(defaults)
-    result: Dict[str, bool] = {}
-    for idx, name in enumerate(names):
-        result[name] = idx < required_count
-    return result
+    return {name: idx < required_count for idx, name in enumerate(names)}
 
 
 def _extract_action_name(node: ast.FunctionDef) -> str:
@@ -51,9 +47,35 @@ def _extract_action_name(node: ast.FunctionDef) -> str:
     return ""
 
 
+def _normalize_params(body: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    兼容两种参数格式：
+    1) {"module","method","params": {...}}
+    2) {"module","method", ...直接参数...}
+    """
+    params = body.get("params", body)
+    if not isinstance(params, dict):
+        raise ValueError("params must be an object")
+    return {k: v for k, v in params.items() if k not in {"module", "method", "params"}}
+
+
+def _invoke_temu(module_name: str, method_name: str, params: Dict[str, Any]):
+    """执行具体 Temu 方法调用并返回原始响应。"""
+    client = build_client()
+    module_obj = getattr(client, module_name, None)
+    if module_obj is None:
+        raise LookupError(f"unknown module: {module_name}")
+
+    method_obj = getattr(module_obj, method_name, None)
+    if method_obj is None or not callable(method_obj):
+        raise LookupError(f"unknown method: {module_name}.{method_name}")
+
+    return method_obj(**params)
+
+
 @lru_cache(maxsize=1)
 def collect_temu_methods() -> Dict[str, Any]:
-    """扫描 temu_api/api 目录并缓存模块/方法目录数据。"""
+    """扫描 temu_api/api 目录并缓存模块/方法目录。"""
     modules: Dict[str, Any] = {}
     if not API_SOURCE_DIR.exists():
         return {"modules": modules, "total_methods": 0}
@@ -61,6 +83,7 @@ def collect_temu_methods() -> Dict[str, Any]:
     for file_path in sorted(API_SOURCE_DIR.glob("*.py")):
         if file_path.name in {"__init__.py", "base.py"}:
             continue
+
         source = file_path.read_text(encoding="utf-8")
         tree = ast.parse(source)
         module_name = file_path.stem
@@ -76,7 +99,7 @@ def collect_temu_methods() -> Dict[str, Any]:
                     continue
 
                 args = _arg_names(class_node.args)
-                required_map = _arg_defaults(class_node.args)
+                required_map = _arg_required_map(class_node.args)
                 required_args = [name for name in args if required_map.get(name)]
                 optional_args = [name for name in args if not required_map.get(name)]
                 action_name = _extract_action_name(class_node)
@@ -85,6 +108,7 @@ def collect_temu_methods() -> Dict[str, Any]:
                 module_methods.append(
                     {
                         "method": class_node.name,
+                        "url": f"/api/temu/{module_name}/{class_node.name}/",
                         "action": action_name,
                         "required_args": required_args,
                         "optional_args": optional_args,
@@ -129,37 +153,16 @@ def temu_invoke_api(request):
                 json_dumps_params={"ensure_ascii": False},
             )
 
-        # 兼容两种参数格式：
-        # 1) {"module","method","params": {...}}
-        # 2) {"module","method", ...直接参数...}
-        params = body.get("params", body)
-        if not isinstance(params, dict):
+        params = _normalize_params(body)
+        try:
+            response = _invoke_temu(module_name, method_name, params)
+        except LookupError as exc:
             return JsonResponse(
-                {"code": 400, "message": "params must be an object"},
-                status=400,
-                json_dumps_params={"ensure_ascii": False},
-            )
-
-        params = {k: v for k, v in params.items() if k not in {"module", "method", "params"}}
-
-        client = build_client()
-        module_obj = getattr(client, module_name, None)
-        if module_obj is None:
-            return JsonResponse(
-                {"code": 404, "message": f"unknown module: {module_name}"},
+                {"code": 404, "message": str(exc)},
                 status=404,
                 json_dumps_params={"ensure_ascii": False},
             )
 
-        method_obj = getattr(module_obj, method_name, None)
-        if method_obj is None or not callable(method_obj):
-            return JsonResponse(
-                {"code": 404, "message": f"unknown method: {module_name}.{method_name}"},
-                status=404,
-                json_dumps_params={"ensure_ascii": False},
-            )
-
-        response = method_obj(**params)
         return JsonResponse(
             {"code": 0, "message": "ok", "data": response},
             json_dumps_params={"ensure_ascii": False},
@@ -190,3 +193,73 @@ def temu_invoke_api(request):
             status=500,
             json_dumps_params={"ensure_ascii": False},
         )
+
+
+def _build_method_view(module_name: str, method_name: str):
+    """为单个 Temu 方法构建独立 URL 对应视图。"""
+
+    @csrf_exempt
+    @require_http_methods(["POST"])
+    def _method_view(request):
+        try:
+            body = _parse_json_body(request)
+            params = _normalize_params(body)
+            try:
+                response = _invoke_temu(module_name, method_name, params)
+            except LookupError as exc:
+                return JsonResponse(
+                    {"code": 404, "message": str(exc)},
+                    status=404,
+                    json_dumps_params={"ensure_ascii": False},
+                )
+
+            return JsonResponse(
+                {"code": 0, "message": "ok", "data": response},
+                json_dumps_params={"ensure_ascii": False},
+            )
+        except RuntimeError as exc:
+            return JsonResponse(
+                {"code": 500, "message": str(exc)},
+                status=500,
+                json_dumps_params={"ensure_ascii": False},
+            )
+        except TypeError as exc:
+            return JsonResponse(
+                {"code": 400, "message": f"invalid params: {exc}"},
+                status=400,
+                json_dumps_params={"ensure_ascii": False},
+            )
+        except ValueError as exc:
+            return JsonResponse(
+                {"code": 400, "message": str(exc)},
+                status=400,
+                json_dumps_params={"ensure_ascii": False},
+            )
+        except Exception as exc:
+            return JsonResponse(
+                {"code": 500, "message": str(exc)},
+                status=500,
+                json_dumps_params={"ensure_ascii": False},
+            )
+
+    _method_view.__name__ = f"temu_{module_name}_{method_name}_api"
+    _method_view.__doc__ = f"Temu 独立接口：{module_name}.{method_name}"
+    return _method_view
+
+
+def build_temu_method_urlpatterns():
+    """根据方法目录动态生成每个方法的独立 URL 路由。"""
+    patterns = []
+    catalog = collect_temu_methods()
+    for module_name, module_info in catalog["modules"].items():
+        for method_meta in module_info["methods"]:
+            method_name = method_meta["method"]
+            view_func = _build_method_view(module_name, method_name)
+            patterns.append(
+                path(
+                    f"api/temu/{module_name}/{method_name}/",
+                    view_func,
+                    name=f"temu_{module_name}_{method_name}",
+                )
+            )
+    return patterns

@@ -23,7 +23,7 @@
 ### 3.1 获取方法目录
 
 - URL：`GET /api/temu/methods/`
-- 说明：返回全部模块、方法名、对应 action、参数要求（必填/可选）和注释文档。
+- 说明：返回全部模块、方法名、独立 URL、对应 action、参数要求（必填/可选）和注释文档。
 
 响应示例（节选）：
 
@@ -39,6 +39,7 @@
         "methods": [
           {
             "method": "cats_get",
+            "url": "/api/temu/product/cats_get/",
             "action": "bg.local.goods.cats.get",
             "required_args": ["parent_cat_id"],
             "optional_args": ["language"],
@@ -63,6 +64,32 @@
 {
   "module": "product",
   "method": "cats_get",
+  "params": {
+    "parent_cat_id": 0,
+    "language": "zh-Hans"
+  }
+}
+```
+
+### 3.3 独立方法 URL 调用（新增）
+
+- URL 规则：`POST /api/temu/{module}/{method}/`
+- 说明：每个方法都有独立 endpoint，便于前端按业务能力直接对接。
+- 示例（调用 `product.cats_get`）：
+  - URL：`POST /api/temu/product/cats_get/`
+  - 请求体：
+
+```json
+{
+  "parent_cat_id": 0,
+  "language": "zh-Hans"
+}
+```
+
+也支持与统一网关一致的 `params` 包裹格式：
+
+```json
+{
   "params": {
     "parent_cat_id": 0,
     "language": "zh-Hans"
@@ -110,6 +137,8 @@ Invoke-RestMethod `
 
 ## 6. 设计说明
 
-- 不需要手写 91 个视图函数，统一由 `/api/temu/invoke/` 动态分发。
+- 保留统一网关 `/api/temu/invoke/`，用于通用调试与快速接入。
+- 新增独立 URL 方案 `/api/temu/{module}/{method}/`，用于前端按接口粒度调用。
+- 独立 URL 自动生成，无需手写 91 个视图函数。
 - 参数名请以 `/api/temu/methods/` 返回内容为准。
 - 传参仅支持关键字参数（`kwargs`）方式。
