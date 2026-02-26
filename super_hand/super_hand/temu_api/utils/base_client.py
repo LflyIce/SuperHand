@@ -13,11 +13,11 @@ log = logging.getLogger(__name__)
 class BaseClient(object):
     method = 'GET'
 
-    def __init__(self, app_key, app_secret, access_token, base_url: str, debug=False):
+    def __init__(self, app_key, app_secret, access_token, base_url: str, debug = False):
         self.app_key = app_key
         self.app_secret = app_secret
         self.access_token = access_token
-        self.base_url = base_url.strip()
+        self.base_url = base_url
         self.debug = debug
         self.headers = {
             "content-type": "application/json;charset=UTF-8",
@@ -29,13 +29,12 @@ class BaseClient(object):
         }
 
     def _md5(self, text: str) -> str:
-        """计算输入字符串的 MD5 哈希值"""
-        md5_hash = hashlib.md5(text.encode('utf-8'))  # 计算 MD5
-        return md5_hash.hexdigest().upper()  # 返回十六进制字符串
-
+        """璁＄畻杈撳叆瀛楃涓茬殑 MD5 鍝堝笇鍊?"""
+        md5_hash = hashlib.md5(text.encode('utf-8'))  # 璁＄畻 MD5
+        return md5_hash.hexdigest().upper()  # 杩斿洖鍗佸叚杩涘埗瀛楃涓?
     def _get_sign(self, params):
         sorted_params = dict(sorted(params.items()))
-        # 字符串连接 $key 和 $value
+        # 瀛楃涓茶繛鎺?$key 鍜?$value
         result_str = ''.join([f"{key}{value}" for key, value in sorted_params.items()])
         result_str = result_str.replace(" ", "").replace("'", '"')
         concatenated_str = f'{self.app_secret}{result_str}{self.app_secret}'
@@ -43,12 +42,9 @@ class BaseClient(object):
         return sign
 
     def _api_url(self):
-        normalized = self.base_url.rstrip("/")
-        if normalized.endswith("/openapi/router"):
-            return normalized
-        return f"{normalized}/openapi/router"
+        return self.base_url + '/openapi/router'
 
-    def _params(self, api_type, extra_params=None):
+    def _params(self, api_type, extra_params={}):
         params = {
             'type': api_type,
             'app_key': self.app_key,
@@ -64,10 +60,9 @@ class BaseClient(object):
         return params
 
     def request(self, data: dict = None) -> ApiResponse:
-        payload = dict(data or {})
-        api_type = payload.pop('path')
-        method = payload.pop('method')
-        data = self._params(api_type, payload)
+        api_type = data.pop('path')
+        method = data.pop('method')
+        data = self._params(api_type, data)
         if method.upper() == "GET":
             response = requests.get(url=self._api_url(), headers=self.headers, params=data)
         else:

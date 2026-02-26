@@ -1,5 +1,5 @@
-from . import api
-from .utils.base_client import BaseClient
+from temu_api import api
+from temu_api.utils.base_client import BaseClient
 
 
 class TemuClient(BaseClient):

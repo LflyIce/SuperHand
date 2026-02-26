@@ -1,9 +1,9 @@
 import os
 
 
-APP_KEY = os.getenv("TEMU_APP_KEY", "").strip()
-APP_SECRET = os.getenv("TEMU_APP_SECRET", "").strip()
-ACCESS_TOKEN = os.getenv("TEMU_ACCESS_TOKEN", "").strip()
+APP_KEY = os.getenv("TEMU_APP_KEY", "4ebbc9190ae410443d65b4c2faca981f").strip()
+APP_SECRET = os.getenv("TEMU_APP_SECRET", "4782d2d827276688bf4758bed55dbdd4bbe79a79").strip()
+ACCESS_TOKEN = os.getenv("TEMU_ACCESS_TOKEN", "uplyepsglnfhhropcgjh5e1i3lk8e28mmg8gkuuwnsofj6uve4o6v6wxphf").strip()
 BASE_URL = os.getenv("TEMU_BASE_URL", "https://openapi-b-global.temu.com").strip()
 
 
