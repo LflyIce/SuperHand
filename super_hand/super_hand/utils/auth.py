@@ -1,6 +1,13 @@
 import os
+from pathlib import Path
+from dotenv import load_dotenv
 
 from super_hand.temu_api import TemuClient
+
+# 加载 .env 文件
+env_path = Path(__file__).resolve().parent.parent.parent / ".env"
+if env_path.exists():
+    load_dotenv(env_path)
 
 
 def _require_env(name: str) -> str:
