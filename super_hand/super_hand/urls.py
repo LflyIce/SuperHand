@@ -1,24 +1,36 @@
 """
 URL configuration for super_hand project.
-
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/4.2/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
 from django.urls import path
+
 from scrapers.base import item_detail_api
+from api_views.temu import (
+    product_list, sku_list, category_list, category_recommend,
+    product_template, product_add, product_delete, stock_update,
+    illegal_words_check, order_list, logistics_companies,
+)
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+
+    # 1688 采集
     path('api/item-detail/', item_detail_api),
+
+    # TEMU 商品管理
+    path('api/temu/products/', product_list),
+    path('api/temu/skus/', sku_list),
+    path('api/temu/categories/', category_list),
+    path('api/temu/category/recommend/', category_recommend),
+    path('api/temu/product/template/', product_template),
+    path('api/temu/product/add/', product_add),
+    path('api/temu/product/delete/', product_delete),
+    path('api/temu/product/stock/', stock_update),
+    path('api/temu/product/check-words/', illegal_words_check),
+
+    # TEMU 订单管理
+    path('api/temu/orders/', order_list),
+
+    # TEMU 物流
+    path('api/temu/logistics/', logistics_companies),
 ]
