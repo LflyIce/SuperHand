@@ -167,6 +167,13 @@ python manage.py shell
 |---|---|---|
 | GET | `/api/temu/orders` | 订单列表 |
 
+### 一键上架
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/publish/` | 1688商品一键上架到TEMU |
+| GET | `/api/publish/preview/` | 预览映射结果（不上架） |
+
 ## 🔧 TEMU API SDK 使用
 
 ```python
@@ -238,9 +245,11 @@ result = client.product.stock_edit(
 - [x] 订单管理 API
 - [x] 物流/发货 API
 - [x] 价格/广告/售后 API
-- [ ] 1688→TEMU 一键上架
-- [ ] Web 管理界面
+- [x] 1688→TEMU 一键上架（预览 + 上架）
+- [ ] Web 管理界面（Next.js 前端）
 - [ ] 批量操作支持
+- [ ] 标题自动翻译（中→英）
+- [ ] SKU 规格自动匹配
 - [ ] 数据看板
 
 ## 📄 License

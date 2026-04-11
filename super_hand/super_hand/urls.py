@@ -10,6 +10,7 @@ from api_views.temu import (
     product_template, product_add, product_delete, stock_update,
     illegal_words_check, order_list, logistics_companies,
 )
+from api_views.publish import publish_from_1688, publish_preview
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -33,4 +34,8 @@ urlpatterns = [
 
     # TEMU 物流
     path('api/temu/logistics/', logistics_companies),
+
+    # 一键上架
+    path('api/publish/', publish_from_1688),
+    path('api/publish/preview/', publish_preview),
 ]
