@@ -268,10 +268,10 @@ def order_list(request):
     page_size = min(int(request.GET.get("page_size", 20)), 100)
 
     client = _get_client()
-    result = client.order.list(
-        page_no=page_no,
+    result = client.order.list_orders_v2(
+        page_number=page_no,
         page_size=page_size,
-        parent_order_status=request.GET.get("parent_order_status") or None,
+        parent_order_status=int(request.GET.get("parent_order_status")) if request.GET.get("parent_order_status") else None,
         create_before=request.GET.get("create_before") or None,
         create_after=request.GET.get("create_after") or None,
     )
