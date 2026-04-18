@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "SuperHand 采集助手",
+  "version": "1.0.0",
+  "description": "一键采集1688商品到SuperHand，支持单品和批量采集",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["https://detail.1688.com/*", "https://s.1688.com/*"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://detail.1688.com/offer/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

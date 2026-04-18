@@ -9,8 +9,10 @@ from api_views.temu import (
     product_list, sku_list, category_list, category_recommend,
     product_template, product_add, product_delete, stock_update,
     illegal_words_check, order_list, logistics_companies,
+    image_proxy,
 )
 from api_views.publish import publish_from_1688, publish_preview
+from api_views.collect import collect_html, collect_batch, collect_preview
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -34,6 +36,14 @@ urlpatterns = [
 
     # TEMU 物流
     path('api/temu/logistics/', logistics_companies),
+
+    # 图片代理
+    path('api/temu/image-proxy/', image_proxy),
+
+    # 采集（浏览器插件通道）
+    path('api/collect/html/', collect_html),
+    path('api/collect/batch/', collect_batch),
+    path('api/collect/preview/', collect_preview),
 
     # 一键上架
     path('api/publish/', publish_from_1688),

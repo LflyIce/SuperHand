@@ -135,8 +135,12 @@ def publish_preview(request):
             cookie_str=request.GET.get("cookie_str"),
         )
 
+        # 检查采集结果是否有效
+        if not alibaba_item.title:
+            return _error("1688商品采集失败：未获取到标题，可能需要更新Cookie或商品不存在", 500, 500)
+
         # Step 2: 推荐类目
-        from super_hand.utils.auth import build_client
+        from utils.auth import build_client
         client = build_client()
         cat_resp = client.product.category_recommend(
             goods_name=alibaba_item.title,

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { width: 320px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; padding: 16px; background: #f8f9fa; }
+    .header { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+    .header span { font-size: 16px; font-weight: 700; color: #1a1a1a; }
+    .header .emoji { font-size: 20px; }
+    .status-bar { background: #fff; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; color: #666; border: 1px solid #eee; }
+    .status-bar.success { border-color: #52c41a; color: #52c41a; }
+    .status-bar.error { border-color: #ff4d4f; color: #ff4d4f; }
+    .btn { width: 100%; padding: 10px; border: none; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; margin-bottom: 8px; transition: all 0.2s; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: #1677ff; color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #0958d9; }
+    .btn-batch { background: #722ed1; color: #fff; }
+    .btn-batch:hover:not(:disabled) { background: #531dab; }
+    .btn-outline { background: #fff; color: #1677ff; border: 1px solid #1677ff; }
+    .config { margin-top: 12px; padding-top: 12px; border-top: 1px solid #eee; }
+    .config label { font-size: 12px; color: #999; display: block; margin-bottom: 4px; }
+    .config input { width: 100%; padding: 6px 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; outline: none; }
+    .config input:focus { border-color: #1677ff; }
+    .count-badge { display: inline-block; background: #ff4d4f; color: #fff; border-radius: 10px; padding: 1px 6px; font-size: 11px; margin-left: 4px; }
+    .loading { display: inline-block; width: 14px; height: 14px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin 0.6s linear infinite; vertical-align: middle; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .history { margin-top: 12px; max-height: 150px; overflow-y: auto; }
+    .history-item { background: #fff; border-radius: 4px; padding: 6px 8px; margin-bottom: 4px; font-size: 12px; color: #666; display: flex; justify-content: space-between; align-items: center; }
+    .history-item .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; margin-right: 8px; }
+    .history-item .status { font-size: 11px; }
+    .history-item .status.ok { color: #52c41a; }
+    .history-item .status.fail { color: #ff4d4f; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <span class="emoji">🖐️</span>
+    <span>SuperHand 采集</span>
+  </div>
+
+  <div id="statusBar" class="status-bar">检测当前页面...</div>
+
+  <button id="btnCollect" class="btn btn-primary" disabled>采集此商品</button>
+  <button id="btnBatch" class="btn btn-batch" style="display:none;">批量采集当前页</button>
+  <button id="btnHistory" class="btn btn-outline">采集记录 (<span id="historyCount">0</span>)</button>
+
+  <div id="historyPanel" class="history" style="display:none;"></div>
+
+  <div class="config">
+    <label>SuperHand 后端地址</label>
+    <input id="serverUrl" type="text" placeholder="http://localhost:8000" />
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

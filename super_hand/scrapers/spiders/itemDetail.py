@@ -306,17 +306,16 @@ def get_item_detail(
         "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 "
                       "Safari/537.36",
         "referer": "https://detail.1688.com/",
-        "cookie": "taklid=6c2ea169267147c588ed18830e44e24f;\ tracknick=;\ __utma=62251820\.1160455638\.1766587181\.1766587181\.1766587181\.1;\ __utmz=62251820\.1766587181\.1\.1\.utmcsr=\(direct\)\|utmccn=\(direct\)\|utmcmd=\(none\);\ lid=tb108835773982;\ cna=Std7IYl6tgYCAW/QT4fRUsHH;\ inquiry_preference=webIM;\ ali_apache_id=33\.65\.125\.178\.1768654026567\.854895\.1;\ alicnweb=touch_tb_at%3D1768700524840;\ ali_apache_track=c_mid=b2b\-2218684551508b5aaf\|c_lid=tb108835773982\|c_ms=1;\ is_identity=buyer;\ callClientScheme=ali1688im%3Asendmsg;\ cookie2=184a00d85b6219760638d880112ec05b;\ t=ace01b0e7e5971de6115dd3c3c8d12b7;\ _tb_token_=7061836164eb8;\ cookie1=WqH3T%2BqAAuQ4UuhhBeMdggWKknZvy94eV3UmKt5MwcA%3D;\ cookie17=UUpgTs84Knt0CV0PKw%3D%3D;\ sgcookie=E100EM0M1%2FqIUXXwLdZbFbpsTyfu6vmoBinARe0dhjXHyXBfTALnE6DJmdmhfkTvZGozvJgfyScZeGxdzOsOSdNbazDmClnZDYhTfASreBQOidA%3D;\ sg=28e;\ csg=09efeb92;\ unb=2218684551508;\ uc4=id4=0%40U2gqwYZghGaFJ4kjr8tkWwqZV5o0cDi5\&nk4=0%40FY4PbIuoBkRS2Jfv9EbQJDZHoSlxuuiqSg%3D%3D;\ _nk_=tb108835773982;\ last_mid=b2b\-2218684551508b5aaf;\ __cn_logon__=true;\ __cn_logon_id__=tb108835773982;\ __last_loginid__=b2b\-2218684551508b5aaf;\ __last_memberid__=b2b\-2218684551508b5aaf;\ xlly_s=1;\ mtop_partitioned_detect=1;\ _m_h5_tk=988dc80f4ae71ef06b26c597af77259f_1775998201257;\ _m_h5_tk_enc=6a6825b93cd5c8141f54b5617ae8f30f;\ _csrf_token=1775988522172;\ isg=BGRk04D\-0QyVICTvx\-pNKu7uNWJW_YhnTBheMX6F8C_yKQTzpg1Y95qa64Ex8cC_"
+        "cookie": "arms_uid=17672b18-476a-4811-97b4-27a298ca7f1e; taklid=6c2ea169267147c588ed18830e44e24f; _bl_uid=IkmFXjXtcmsvwp83zxCXfnIbawjd; tracknick=; __utma=62251820.1160455638.1766587181.1766587181.1766587181.1; __utmz=62251820.1766587181.1.1.utmcsr=(direct)|utmccn=(direct)|utmcmd=(none); lid=tb108835773982; cna=Std7IYl6tgYCAW/QT4fRUsHH; inquiry_preference=webIM; ali_apache_id=33.65.125.178.1768654026567.854895.1; alicnweb=touch_tb_at%3D1768700524840; ali_apache_track=c_mid=b2b-2218684551508b5aaf|c_lid=tb108835773982|c_ms=1; is_identity=buyer; callClientScheme=ali1688im%3Asendmsg; x-hng=lang=zh-CN&domain=detail.1688.com; cookie1=WqH3T%2BqAAuQ4UuhhBeMdggWKknZvy94eV3UmKt5MwcA%3D; cookie2=184a00d85b6219760638d880112ec05b; cookie17=UUpgTs84Knt0CV0PKw%3D%3D; sgcookie=E1009T1Nw45fLVtLvYr9eTs22fMNuiufrqAVH%2FaUXtXmwQLVrFrRADcOWU4g3ll1bELMyCJt1floqGuMCdwrPSUZ66oPHG2lmu7RtepROE5GFI8%3D; t=ace01b0e7e5971de6115dd3c3c8d12b7; _tb_token_=7061836164eb8; sg=28e; csg=4b738dfd; unb=2218684551508; uc4=nk4=0%40FY4PbIuoBkRS2Jfv9EbQJDZHovGPelwfXw%3D%3D&id4=0%40U2gqwYZghGaFJ4kjr8tkWwqaOhVYwZbF; _nk_=tb108835773982; __cn_logon__=true; __cn_logon_id__=tb108835773982; __last_loginid__=b2b-2218684551508b5aaf; __last_memberid__=b2b-2218684551508b5aaf; last_mid=b2b-2218684551508b5aaf; xlly_s=1; mtop_partitioned_detect=1; _m_h5_tk=36688e072b35c24de5816dd7ef9c7c38_1776540732656; _m_h5_tk_enc=3f95b75ee73c2a2d205b4d06b722ae3f; _csrf_token=1776531526448; isg=BElJpEo3RBuvfTl4svHY1ZMVWHWjlj3IBnJcwOu-xTBvMmlEM-ZNmDdwdpaEcdUA"
     }
 
     session = _new_session(use_env_proxy=use_env_proxy)
     session.headers.update(headers)
 
-    # 1688 需要代理访问
-    # session.proxies = {
-    #     "http": "http://127.0.0.1:7890",
-    #     "https": "http://127.0.0.1:7890",
-    # }
+    session.proxies = {
+        "http": "http://127.0.0.1:7890",
+        "https": "http://127.0.0.1:7890",
+    }
 
     merged_cookies = {}
     if cookies:
