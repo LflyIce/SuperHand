@@ -11,6 +11,66 @@ from django.views.decorators.http import require_http_methods
 logger = logging.getLogger(__name__)
 
 
+def _extract_features_from_html(html):
+    """Extract product features/attributes from 1688 HTML"""
+    import re
+    attributes = []
+    # Try productFeatureList pattern
+    m = re.search(r'"productFeatureList"\s*:\s*\[', html)
+    if m:
+        from scrapers.spiders.itemDetail import _extract_balanced_array
+        arr = _extract_balanced_array(html, m.start() + m.group(0).rfind("["))
+        if arr:
+            try:
+                features = json.loads(arr)
+                for f in features:
+                    if isinstance(f, dict):
+                        name = f.get('name') or f.get('propName') or f.get('featureName') or ''
+                        value = f.get('value') or f.get('propValue') or f.get('featureValue') or f.get('content') or ''
+                        if name and value:
+                            attributes.append({"name": str(name), "value": str(value)})
+            except Exception:
+                pass
+    # Fallback: try attribute dict pattern
+    if not attributes:
+        m = re.search(r'"attributes"\s*:\s*\[', html)
+        if m:
+            from scrapers.spiders.itemDetail import _extract_balanced_array
+            arr = _extract_balanced_array(html, m.start() + m.group(0).rfind("["))
+            if arr:
+                try:
+                    attrs = json.loads(arr)
+                    for a in attrs:
+                        if isinstance(a, dict):
+                            name = a.get('name') or a.get('attributeName') or ''
+                            value = a.get('value') or a.get('attributeValue') or ''
+                            if name and value:
+                                attributes.append({"name": str(name), "value": str(value)})
+                except Exception:
+                    pass
+    # Fallback: try from offerDetail > featureList / featureAttributes
+    if not attributes:
+        for pattern in [r'"featureAttributes"\s*:\s*\[', r'"featureList"\s*:\s*\[', r'"productFeatureList"\s*:\s*\[']:
+            m = re.search(pattern, html)
+            if m:
+                from scrapers.spiders.itemDetail import _extract_balanced_array
+                arr = _extract_balanced_array(html, m.start() + m.group(0).rfind("["))
+                if arr:
+                    try:
+                        items = json.loads(arr)
+                        for item in items:
+                            if isinstance(item, dict):
+                                name = item.get('name') or item.get('key') or ''
+                                value = item.get('value') or item.get('val') or ''
+                                if name and value:
+                                    attributes.append({"name": str(name), "value": str(value)})
+                    except Exception:
+                        pass
+                if attributes:
+                    break
+    return attributes
+
+
 def _success(data=None, message="ok"):
     return JsonResponse(
         {"code": 0, "message": message, "data": data},
@@ -56,6 +116,8 @@ def collect_html(request):
     html = body.get("html", "")
     offer_id = body.get("offer_id", "")
     url = body.get("url", "")
+    plugin_detail_images = body.get("detail_images", [])
+    plugin_detail_url = body.get("detail_url", "")
 
     if not html:
         return _error("html is required")
@@ -108,6 +170,48 @@ def collect_html(request):
         main_images = _safe_get(offer_detail, "mainImage", []) or []
         detail = _safe_get(offer_detail, "descInfo") or _safe_get(offer_detail, "desc")
 
+        # Extract detail images - prioritize plugin-provided detailUrl
+        detail_images = []
+        
+        # 0. Plugin-provided detailUrl (most reliable - from browser DOM)
+        if plugin_detail_url:
+            try:
+                from scrapers.spiders.itemDetail import _extract_detail_images
+                detail_images = _extract_detail_images(plugin_detail_url)
+            except Exception:
+                pass
+        
+        # 1. Try from descInfo (could be URL or HTML)
+        if not detail_images and detail and isinstance(detail, str):
+            if detail.strip().startswith("http"):
+                try:
+                    from scrapers.spiders.itemDetail import _extract_detail_images
+                    detail_images = _extract_detail_images(detail)
+                except Exception:
+                    pass
+            else:
+                detail_images = re.findall(r'src=["\']([^"\'\s]+(?:\.(?:jpg|jpeg|png|gif|webp)))["\']', detail, re.I)
+        
+        # 2. Try detailUrl from offerDetail
+        if not detail_images:
+            detail_url = _safe_get(offer_detail, "detailUrl")
+            if not detail_url:
+                detail_url = _get_nested(payload, ["result", "global", "globalData", "offerDetail", "detailUrl"], "")
+            if not detail_url:
+                m = re.search(r'"detailUrl"\s*:\s*"([^"]+)"', html)
+                if m:
+                    detail_url = m.group(1)
+            if detail_url:
+                try:
+                    from scrapers.spiders.itemDetail import _extract_detail_images
+                    detail_images = _extract_detail_images(detail_url)
+                except Exception:
+                    pass
+        
+        # 3. Plugin-provided detail images (from DOM extraction)
+        if not detail_images and plugin_detail_images:
+            detail_images = plugin_detail_images
+
         package_info = _safe_get(_safe_get(data_json, "productPackInfo", {}), "fields", {})
 
     # Fallback: regex extraction
@@ -151,31 +255,42 @@ def collect_html(request):
     # Build SKU items
     img_map_by_name = {}
     prop_names = []
-    for prop in sku_props:
-        pname = prop.get("prop", "") or prop.get("name", "")
-        prop_names.append(pname)
-        for val in prop.get("value", []):
-            if val.get("imageUrl"):
-                img_map_by_name[val.get("name")] = val.get("imageUrl")
+    # Only use first sku_prop dimension
+    first_prop = sku_props[0] if sku_props else None
+    if first_prop:
+        pname = first_prop.get("prop", "") or first_prop.get("name", "")
+        prop_names = [pname]
+        for val in first_prop.get("value", []):
+            img = val.get("imageUrl") or val.get("image") or val.get("thumbUrl") or val.get("imageUrlOriginal") or ""
+            name = val.get("name", "")
+            if img and name:
+                img_map_by_name[name] = img
+    
+    # Also try building image map from skuInfoMap (sku-level images)
+    sku_image_map = {}
+    for sku_key, sku_val in (sku_info_map.items() if isinstance(sku_info_map, dict) else []):
+        if isinstance(sku_val, dict):
+            sku_img = sku_val.get("imageUrl") or sku_val.get("image") or sku_val.get("thumbUrl") or ""
+            if sku_img:
+                sku_image_map[str(sku_val.get("skuId", sku_key))] = sku_img
 
+    # Build name->sku grouping by first prop value
     sku_items = []
+    seen_names = set()
     for sku in raw_sku_map:
         spec_attrs_raw = sku.get("specAttrs") or sku.get("specValues") or sku.get("name") or ""
         spec_parts = [s.strip() for s in spec_attrs_raw.replace(">", ";").replace(",", ";").split(";") if s.strip()]
-        name = ">".join(spec_parts)
+        # Only take first spec part (first dimension)
+        first_val = spec_parts[0] if spec_parts else ""
+        if not first_val or first_val in seen_names:
+            continue
+        seen_names.add(first_val)
         sid = str(sku.get("skuId") or sku.get("specId") or "")
-        image = None
-        for val in spec_parts:
-            if img_map_by_name.get(val):
-                image = img_map_by_name[val]
-                break
-        attrs = []
-        for idx, val in enumerate(spec_parts):
-            prop = prop_names[idx] if idx < len(prop_names) else f"prop{idx + 1}"
-            attrs.append({"prop": prop, "value": val})
+        image = img_map_by_name.get(first_val) or sku_image_map.get(sid)
+        attrs = [{"prop": prop_names[0] if prop_names else "规格", "value": first_val}]
         sku_items.append({
             "sku_id": sid,
-            "name": name,
+            "name": first_val,
             "stock": sku.get("canBookCount"),
             "price": sku.get("discountPrice") or sku.get("price"),
             "image": image,
@@ -201,9 +316,8 @@ def collect_html(request):
             "item_category": "",
             "sku_props": sku_props,
             "sku_map": sku_items,
-            "attributes": attributes,
-            "price": price,
-            "package_info": package_info,
+            "attributes": attributes or _extract_features_from_html(html),
+            "price": min((float(s["price"]) for s in sku_items if s.get("price")), default=0) or price,
             "detail": detail,
             "main_images": main_images,
             "item_detail": item_detail,
@@ -267,11 +381,16 @@ def collect_preview(request):
     """
     获取采集预览数据
 
-    GET /api/collect/preview/?collect_id=xxx
+    GET /api/collect/preview/ — 列出所有采集记录
+    GET /api/collect/preview/?collect_id=xxx — 获取单条详情
     """
     collect_id = request.GET.get("collect_id")
+
     if not collect_id:
-        return _error("collect_id is required")
+        # List all collected items
+        from utils.collect_store import list_collected
+        items = list_collected()
+        return _success(items)
 
     from utils.collect_store import get_collected
     data = get_collected(collect_id)
@@ -279,3 +398,50 @@ def collect_preview(request):
         return _error("采集数据不存在或已过期")
 
     return _success(data)
+
+
+@csrf_exempt
+@require_http_methods(["DELETE", "POST"])
+def collect_delete(request):
+    """删除单条采集数据
+
+    DELETE /api/collect/delete/?collect_id=xxx
+    POST /api/collect/delete/  body: {collect_id: "xxx"}
+    """
+    if request.method == "DELETE":
+        collect_id = request.GET.get("collect_id", "")
+    else:
+        try:
+            body = _parse_body(request)
+        except ValueError as exc:
+            return _error(str(exc))
+        collect_id = body.get("collect_id", "")
+
+    if not collect_id:
+        return _error("collect_id is required")
+
+    from utils.collect_store import delete_collected
+    if delete_collected(collect_id):
+        return _success(message="删除成功")
+    return _error("采集数据不存在")
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def collect_batch_delete(request):
+    """批量删除采集数据
+
+    POST /api/collect/batch-delete/  body: {collect_ids: ["xxx", "yyy"]}
+    """
+    try:
+        body = _parse_body(request)
+    except ValueError as exc:
+        return _error(str(exc))
+
+    collect_ids = body.get("collect_ids", [])
+    if not collect_ids:
+        return _error("collect_ids is required")
+
+    from utils.collect_store import delete_collected_batch
+    count = delete_collected_batch(collect_ids)
+    return _success({"deleted": count})

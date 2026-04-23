@@ -1,11 +1,10 @@
 // SuperHand Chrome Extension - Content Script
-// Injected into 1688 detail pages, provides in-page collection button
+// Injected into 1688 detail pages, sends data via background.js to avoid CORS
 
 (function () {
   // Don't inject twice
   if (document.getElementById('superhand-float-btn')) return;
 
-  // Create floating collect button
   const btn = document.createElement('div');
   btn.id = 'superhand-float-btn';
   btn.innerHTML = '🖐️ 采集';
@@ -27,35 +26,50 @@
       const offerId = match ? match[1] : '';
       const html = document.documentElement.outerHTML;
 
-      // Get server URL from storage
-      const serverUrl = await new Promise(resolve => {
-        chrome.storage.local.get(['serverUrl'], d => resolve(d.serverUrl || 'http://localhost:8000'));
+      // Extract detailUrl from embedded JSON data
+      let detailUrl = '';
+      try {
+        const scripts = document.querySelectorAll('script');
+        for (const script of scripts) {
+          const text = script.textContent || '';
+          const m = text.match(/"detailUrl"\s*:\s*"([^"]+)"/);
+          if (m) { detailUrl = m[1]; break; }
+        }
+      } catch(e) {}
+
+      // Send via background script (avoids CORS)
+      const response = await chrome.runtime.sendMessage({
+        type: 'collect',
+        offer_id: offerId,
+        html,
+        url: window.location.href,
+        detail_url: detailUrl,
       });
 
-      const resp = await fetch(`${serverUrl}/api/collect/html/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ offer_id: offerId, html, url: window.location.href }),
-      });
-      const data = await resp.json();
-
-      if (data.code === 0) {
-        btn.innerHTML = '✅ 采集成功';
+      if (response?.success) {
+        const collectId = response.data?.collect_id || '';
+        btn.innerHTML = collectId ? `✅ ${collectId}` : '✅ 成功';
         btn.style.background = '#52c41a';
+
+        // Copy collect_id to clipboard
+        if (collectId && navigator.clipboard) {
+          navigator.clipboard.writeText(collectId).catch(() => {});
+        }
+
         setTimeout(() => {
           btn.innerHTML = '🖐️ 采集';
           btn.style.background = '#1677ff';
-        }, 2000);
+        }, 3000);
       } else {
-        throw new Error(data.message);
+        throw new Error(response?.error || response?.data?.message || '采集失败');
       }
     } catch (e) {
-      btn.innerHTML = '❌ 失败';
+      btn.innerHTML = `❌ ${e.message || '失败'}`;
       btn.style.background = '#ff4d4f';
       setTimeout(() => {
         btn.innerHTML = '🖐️ 采集';
         btn.style.background = '#1677ff';
-      }, 2000);
+      }, 3000);
     }
   };
 

@@ -3,8 +3,10 @@ TEMU API 视图 - 商品管理
 """
 import json
 import logging
+import urllib.parse
 
-from django.http import JsonResponse
+import requests as http_requests
+from django.http import JsonResponse, HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
@@ -288,3 +290,34 @@ def logistics_companies(request):
     client = _get_client()
     result = client.logistics.list()
     return _success(result)
+
+
+# ========== 图片代理 ==========
+
+@csrf_exempt
+@require_http_methods(["GET"])
+def image_proxy(request):
+    """代理加载外部图片（TEMU/1688 CDN），解决防盗链和服务器直连问题"""
+    url = request.GET.get('url', '')
+    if not url:
+        return HttpResponse(status=400, content='missing url param')
+
+    try:
+        proxies = {'http': 'http://127.0.0.1:7890', 'https': 'http://127.0.0.1:7890'}
+        # Auto-detect referer based on URL
+        if 'alicdn.com' in url or '1688.com' in url:
+            referer = 'https://detail.1688.com/'
+        else:
+            referer = 'https://www.temu.com/'
+        headers = {
+            'Referer': referer,
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        }
+        resp = http_requests.get(url, proxies=proxies, headers=headers, timeout=15)
+        content_type = resp.headers.get('Content-Type', 'image/jpeg')
+        response = HttpResponse(resp.content, content_type=content_type)
+        response['Cache-Control'] = 'public, max-age=86400'
+        return response
+    except Exception as e:
+        logger.warning(f'image proxy failed: {e}')
+        return HttpResponse(status=502, content=str(e))

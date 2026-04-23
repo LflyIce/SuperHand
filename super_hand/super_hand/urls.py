@@ -12,7 +12,7 @@ from api_views.temu import (
     image_proxy,
 )
 from api_views.publish import publish_from_1688, publish_preview
-from api_views.collect import collect_html, collect_batch, collect_preview
+from api_views.collect import collect_html, collect_batch, collect_preview, collect_delete, collect_batch_delete
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -44,6 +44,8 @@ urlpatterns = [
     path('api/collect/html/', collect_html),
     path('api/collect/batch/', collect_batch),
     path('api/collect/preview/', collect_preview),
+    path('api/collect/delete/', collect_delete),
+    path('api/collect/batch-delete/', collect_batch_delete),
 
     # 一键上架
     path('api/publish/', publish_from_1688),

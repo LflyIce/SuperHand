@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "一键采集1688商品到SuperHand，支持单品和批量采集",
   "permissions": ["activeTab", "scripting"],
-  "host_permissions": ["https://detail.1688.com/*", "https://s.1688.com/*"],
+  "host_permissions": ["https://detail.1688.com/*", "https://s.1688.com/*", "https://item.jiuyueice.cloud/*"],
   "action": {
     "default_popup": "popup.html",
     "default_icon": {

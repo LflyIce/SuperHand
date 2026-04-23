@@ -116,14 +116,29 @@ def publish_preview(request):
     预览 1688 商品映射结果（不上架）
 
     GET 参数:
-    - item_id: 1688 商品 ID
+    - collect_id: 采集ID（优先，从插件采集获取）
+    - item_id: 1688 商品 ID（备选，从服务器爬取，可能被风控）
     - cookie_str: 1688 登录 Cookie（可选）
 
     返回: 1688 商品详情 + TEMU 类目推荐 + 映射预览
     """
+    collect_id = request.GET.get("collect_id")
     item_id = request.GET.get("item_id")
+
+    # 优先使用已采集数据（来自Chrome插件）
+    if collect_id:
+        try:
+            from utils.collect_store import get_collected
+            data = get_collected(collect_id)
+            if data:
+                return _success(data)
+            return _error("采集数据不存在或已过期", 404, 404)
+        except Exception as exc:
+            logger.exception("获取采集数据失败")
+            return _error(str(exc), 500, 500)
+
     if not item_id:
-        return _error("item_id is required")
+        return _error("请提供 collect_id 或 item_id")
 
     try:
         from scrapers.spiders.itemDetail import get_item_detail

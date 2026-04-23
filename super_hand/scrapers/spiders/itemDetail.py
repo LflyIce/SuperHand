@@ -226,7 +226,8 @@ def _extract_detail_images(detail_url: Optional[str], *, use_env_proxy: bool = F
         resp = session.get(detail_url, timeout=10)
         resp.raise_for_status()
         html = resp.text.replace("\\/", "/")
-        img_urls = re.findall(r'src=\\"([^"]*)\\"', html, re.I)
+        # Match both escaped src=\"...\" and normal src="..." formats
+        img_urls = re.findall(r'src=\\?"([^"]+)\\?"', html, re.I)
         return img_urls
     except Exception:
         return []

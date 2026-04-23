@@ -1,5 +1,5 @@
 // SuperHand Chrome Extension - Popup Script
-
+const SERVER_URL = 'https://item.jiuyueice.cloud';
 const statusBar = document.getElementById('statusBar');
 const btnCollect = document.getElementById('btnCollect');
 const btnBatch = document.getElementById('btnBatch');
@@ -8,15 +8,8 @@ const historyPanel = document.getElementById('historyPanel');
 const historyCount = document.getElementById('historyCount');
 const serverInput = document.getElementById('serverUrl');
 
-// Load saved server URL
-chrome.storage?.local?.get(['serverUrl', 'history'], (data) => {
-  serverInput.value = data.serverUrl || 'http://localhost:8000';
-  updateHistory(data.history || []);
-});
-
-serverInput.addEventListener('change', () => {
-  chrome.storage?.local?.set({ serverUrl: serverInput.value.trim() });
-});
+// Hide server config — hardcoded
+if (serverInput?.parentElement) serverInput.parentElement.style.display = 'none';
 
 // Detect current page type
 chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
@@ -36,29 +29,51 @@ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
   }
 });
 
-// Collect single product
+// Collect single product — extract HTML in page context, send via background
 btnCollect.addEventListener('click', async () => {
   btnCollect.disabled = true;
   btnCollect.innerHTML = '<span class="loading"></span> 采集中...';
 
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    const serverUrl = serverInput.value.trim();
 
-    // Execute content script to extract data
+    // Execute in page context to get HTML
     const results = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
-      func: extractAndSend,
-      args: [serverUrl],
+      func: () => {
+        let detailUrl = '';
+        try {
+          const scripts = document.querySelectorAll('script');
+          for (const s of scripts) {
+            const text = s.textContent || '';
+            const m = text.match(/"detailUrl"\s*:\s*"([^"]+)"/);
+            if (m) { detailUrl = m[1]; break; }
+          }
+        } catch(e) {}
+        return {
+          offer_id: (window.location.href.match(/offer\/(\d+)/) || [])[1] || '',
+          html: document.documentElement.outerHTML,
+          url: window.location.href,
+          detail_url: detailUrl,
+        };
+      },
     });
 
-    const result = results?.[0]?.result;
-    if (result?.success) {
-      statusBar.textContent = `✅ 采集成功：${result.title || '商品'}`;
+    const pageData = results?.[0]?.result;
+    if (!pageData) throw new Error('无法获取页面数据');
+
+    // Send via background (avoids CORS)
+    const response = await chrome.runtime.sendMessage({
+      type: 'collectPopup',
+      ...pageData,
+    });
+
+    if (response?.success) {
+      statusBar.textContent = `✅ 采集成功：${response.title || '商品'} (ID: ${response.collect_id || ''})`;
       statusBar.className = 'status-bar success';
-      addHistory(result.title || '未知商品', true);
+      addHistory(response.title || '未知商品', true, response.collect_id);
     } else {
-      statusBar.textContent = `❌ 采集失败：${result?.error || '未知错误'}`;
+      statusBar.textContent = `❌ 采集失败：${response?.error || '未知错误'}`;
       statusBar.className = 'status-bar error';
       addHistory('采集失败', false);
     }
@@ -78,20 +93,36 @@ btnBatch.addEventListener('click', async () => {
 
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    const serverUrl = serverInput.value.trim();
 
     const results = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
-      func: batchExtract,
-      args: [serverUrl],
+      func: () => {
+        const links = Array.from(document.querySelectorAll('a[href*="offer/"]'));
+        const ids = [...new Set(links.map(a => {
+          const m = a.href.match(/offer\/(\d+)/);
+          return m ? m[1] : null;
+        }).filter(Boolean))];
+        return ids;
+      },
     });
 
-    const result = results?.[0]?.result;
-    if (result?.success) {
-      statusBar.textContent = `✅ 批量采集完成：${result.count} 个商品`;
+    const offerIds = results?.[0]?.result || [];
+    if (!offerIds.length) {
+      statusBar.textContent = '❌ 未找到商品链接';
+      statusBar.className = 'status-bar error';
+      return;
+    }
+
+    const response = await chrome.runtime.sendMessage({
+      type: 'batchCollect',
+      items: offerIds.map(id => ({ offer_id: id })),
+    });
+
+    if (response?.success) {
+      statusBar.textContent = `✅ 批量采集完成：${response.count} 个商品`;
       statusBar.className = 'status-bar success';
     } else {
-      statusBar.textContent = `❌ 批量采集失败：${result?.error}`;
+      statusBar.textContent = `❌ 批量采集失败：${response?.error}`;
       statusBar.className = 'status-bar error';
     }
   } catch (e) {
@@ -108,89 +139,28 @@ btnHistory.addEventListener('click', () => {
   historyPanel.style.display = historyPanel.style.display === 'none' ? 'block' : 'none';
 });
 
-function addHistory(title, success) {
+function addHistory(title, success, collectId) {
   chrome.storage?.local?.get(['history'], (data) => {
     const history = data.history || [];
-    history.unshift({ title, success, time: new Date().toLocaleTimeString() });
-    if (history.length > 20) history.length = 20;
-    chrome.storage?.local?.set({ history });
+    history.unshift({ title, success, collectId, time: new Date().toLocaleString() });
+    chrome.storage?.local?.set({ history: history.slice(0, 50) });
     updateHistory(history);
   });
 }
 
 function updateHistory(history) {
-  historyCount.textContent = history.length;
-  historyPanel.innerHTML = history.map(h => `
-    <div class="history-item">
-      <span class="title">${escapeHtml(h.title)}</span>
-      <span class="status ${h.success ? 'ok' : 'fail'}">${h.success ? '✓' : '✗'} ${h.time}</span>
+  historyCount.textContent = `${history.length} 条记录`;
+  const list = document.getElementById('historyList');
+  if (!list) return;
+  list.innerHTML = history.slice(0, 10).map(h => `
+    <div class="history-item ${h.success ? '' : 'error'}">
+      <span class="history-title">${h.title}</span>
+      ${h.collectId ? `<span class="history-id">${h.collectId}</span>` : ''}
+      <span class="history-time">${h.time}</span>
     </div>
   `).join('');
 }
 
-function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
-
-// ======== Functions injected into page ========
-
-function extractAndSend(serverUrl) {
-  // Extract offerId from URL
-  const match = window.location.href.match(/offer\/(\d+)/);
-  const offerId = match ? match[1] : '';
-
-  // Get page HTML for backend parsing
-  const html = document.documentElement.outerHTML;
-
-  return fetch(`${serverUrl}/api/collect/html/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      offer_id: offerId,
-      html: html,
-      url: window.location.href,
-    }),
-  })
-    .then(r => r.json())
-    .then(data => ({
-      success: data.code === 0,
-      title: data.data?.alibaba?.title || '',
-      error: data.message,
-    }))
-    .catch(e => ({ success: false, error: e.message }));
-}
-
-function batchExtract(serverUrl) {
-  // Find all product links on search page
-  const links = Array.from(document.querySelectorAll('a[href*="detail.1688.com/offer/"]'));
-  const seen = new Set();
-  const offerIds = [];
-
-  links.forEach(a => {
-    const m = a.href.match(/offer\/(\d+)/);
-    if (m && !seen.has(m[1])) {
-      seen.add(m[1]);
-      offerIds.push(m[1]);
-    }
-  });
-
-  if (!offerIds.length) {
-    return { success: false, error: '未找到商品链接' };
-  }
-
-  // Send offer IDs to backend for URL-based collection (channel B)
-  return fetch(`${serverUrl}/api/collect/batch/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ offer_ids: offerIds }),
-  })
-    .then(r => r.json())
-    .then(data => ({
-      success: data.code === 0,
-      count: data.data?.collected || 0,
-      error: data.message,
-    }))
-    .catch(e => ({ success: false, error: e.message }));
-}
+chrome.storage?.local?.get(['history'], (data) => {
+  updateHistory(data.history || []);
+});
