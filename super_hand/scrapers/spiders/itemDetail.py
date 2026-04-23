@@ -228,7 +228,9 @@ def _extract_detail_images(detail_url: Optional[str], *, use_env_proxy: bool = F
         html = resp.text.replace("\\/", "/")
         # Match both escaped src=\"...\" and normal src="..." formats
         img_urls = re.findall(r'src=\\?"([^"]+)\\?"', html, re.I)
-        return img_urls
+        # Clean trailing backslashes and whitespace
+        img_urls = [u.rstrip('\\\\').strip() for u in img_urls]
+        return [u for u in img_urls if u.startswith('http')]
     except Exception:
         return []
 

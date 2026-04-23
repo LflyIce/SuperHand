@@ -170,48 +170,6 @@ def collect_html(request):
         main_images = _safe_get(offer_detail, "mainImage", []) or []
         detail = _safe_get(offer_detail, "descInfo") or _safe_get(offer_detail, "desc")
 
-        # Extract detail images - prioritize plugin-provided detailUrl
-        detail_images = []
-        
-        # 0. Plugin-provided detailUrl (most reliable - from browser DOM)
-        if plugin_detail_url:
-            try:
-                from scrapers.spiders.itemDetail import _extract_detail_images
-                detail_images = _extract_detail_images(plugin_detail_url)
-            except Exception:
-                pass
-        
-        # 1. Try from descInfo (could be URL or HTML)
-        if not detail_images and detail and isinstance(detail, str):
-            if detail.strip().startswith("http"):
-                try:
-                    from scrapers.spiders.itemDetail import _extract_detail_images
-                    detail_images = _extract_detail_images(detail)
-                except Exception:
-                    pass
-            else:
-                detail_images = re.findall(r'src=["\']([^"\'\s]+(?:\.(?:jpg|jpeg|png|gif|webp)))["\']', detail, re.I)
-        
-        # 2. Try detailUrl from offerDetail
-        if not detail_images:
-            detail_url = _safe_get(offer_detail, "detailUrl")
-            if not detail_url:
-                detail_url = _get_nested(payload, ["result", "global", "globalData", "offerDetail", "detailUrl"], "")
-            if not detail_url:
-                m = re.search(r'"detailUrl"\s*:\s*"([^"]+)"', html)
-                if m:
-                    detail_url = m.group(1)
-            if detail_url:
-                try:
-                    from scrapers.spiders.itemDetail import _extract_detail_images
-                    detail_images = _extract_detail_images(detail_url)
-                except Exception:
-                    pass
-        
-        # 3. Plugin-provided detail images (from DOM extraction)
-        if not detail_images and plugin_detail_images:
-            detail_images = plugin_detail_images
-
         package_info = _safe_get(_safe_get(data_json, "productPackInfo", {}), "fields", {})
 
     # Fallback: regex extraction
@@ -252,6 +210,36 @@ def collect_html(request):
                 except Exception:
                     sku_props = []
 
+    # === Extract detail images (outside if payload block - always runs) ===
+    if not detail_images:
+        # 0. Plugin-provided detailUrl (most reliable)
+        if plugin_detail_url:
+            try:
+                from scrapers.spiders.itemDetail import _extract_detail_images
+                detail_images = _extract_detail_images(plugin_detail_url)
+            except Exception:
+                pass
+    if not detail_images and detail and isinstance(detail, str):
+        if detail.strip().startswith("http"):
+            try:
+                from scrapers.spiders.itemDetail import _extract_detail_images
+                detail_images = _extract_detail_images(detail)
+            except Exception:
+                pass
+        else:
+            detail_images = re.findall(r'src=["\']([^"\'\s]+(?:\.(?:jpg|jpeg|png|gif|webp)))["\']', detail, re.I)
+    if not detail_images:
+        # Try detailUrl from HTML regex
+        m = re.search(r'"detailUrl"\s*:\s*"([^"]+)"', html)
+        if m:
+            try:
+                from scrapers.spiders.itemDetail import _extract_detail_images
+                detail_images = _extract_detail_images(m.group(1))
+            except Exception:
+                pass
+    if not detail_images and plugin_detail_images:
+        detail_images = plugin_detail_images
+
     # Build SKU items
     img_map_by_name = {}
     prop_names = []
@@ -286,8 +274,18 @@ def collect_html(request):
             continue
         seen_names.add(first_val)
         sid = str(sku.get("skuId") or sku.get("specId") or "")
+        # Match SKU image: exact match first, then prefix match
         image = img_map_by_name.get(first_val) or sku_image_map.get(sid)
-        attrs = [{"prop": prop_names[0] if prop_names else "规格", "value": first_val}]
+        if not image:
+            for img_name, img_url in img_map_by_name.items():
+                if img_name and (first_val.startswith(img_name) or img_name.startswith(first_val)):
+                    image = img_url
+                    break
+        # Clean up name (remove trailing special chars)
+        clean_name = first_val.strip('>;，,')
+        if not image and clean_name != first_val:
+            image = img_map_by_name.get(clean_name) or sku_image_map.get(sid)
+        attrs = [{"prop": prop_names[0] if prop_names else "规格", "value": clean_name if clean_name else first_val}]
         sku_items.append({
             "sku_id": sid,
             "name": first_val,
