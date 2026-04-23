@@ -56,7 +56,7 @@ def list_collected() -> list:
                 "offer_id": alibaba.get("offer_id", ""),
                 "saved_at": data.get("_saved_at", 0),
                 "sku_count": data.get("mapped_sku_count", 0),
-                "image": detail_images[0] if detail_images else (main_images[0] if main_images else ""),
+                "image": main_images[0] if main_images else (detail_images[0] if detail_images else ""),
                 "price": min((float(s.get("price", 0)) for s in alibaba.get("sku_map", []) if s.get("price")), default=0),
             })
         except Exception:

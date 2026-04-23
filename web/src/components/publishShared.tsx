@@ -1,6 +1,7 @@
 'use client';
 
-import { Card, Carousel, Descriptions, Image, Select, Space, Tag } from 'antd';
+import { Card, Descriptions, Image, Select, Space, Tag } from 'antd';
+import { useState } from 'react';
 
 /** Proxy external images through backend to avoid hotlink protection */
 const proxyUrl = (url: string) => {
@@ -38,6 +39,7 @@ export interface AlibabaProduct {
   title: string;
   price: string;
   images: string[];
+  detailImages: string[];
   attributes: AlibabaAttributeItem[];
   skus: AlibabaSkuItem[];
 }
@@ -146,6 +148,9 @@ const normalizeAlibaba = (input: unknown): AlibabaProduct | null => {
     title: collectString(record, ['title', 'subject', 'name']) || '未命名商品',
     price: collectString(record, ['price', 'price_text', 'price_range']) || '-',
     images,
+    detailImages: Array.isArray(record.detail_images)
+      ? record.detail_images.map((item: unknown) => asString(item)).filter(Boolean)
+      : [],
     attributes: normalizeAttributeList(record.attributes ?? record.props ?? record.property_list),
     skus: normalizeSkuList(record.sku_map ?? record.skus ?? record.sku_list ?? record.skuInfos),
   };
@@ -208,6 +213,7 @@ export function PublishPreviewPanel({
   onCategoryChange,
 }: PublishPreviewPanelProps) {
   const { alibaba } = preview;
+  const [previewImage, setPreviewImage] = useState(alibaba?.images?.[0] || alibaba?.detailImages?.[0] || '');
 
   return (
     <div className="sh-preview-grid">
@@ -224,34 +230,72 @@ export function PublishPreviewPanel({
               </Space>
             </div>
 
-            {alibaba.images.length > 0 ? (
+            {/* Image Preview */}
+            {(alibaba.images.length > 0 || alibaba.detailImages.length > 0) ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <Carousel autoplay dots>
-                  {alibaba.images.map((image, index) => (
-                    <div key={`${image}-${index}`}>
-                      <Image
-                        src={proxyUrl(image)}
-                        alt={alibaba.title}
-                        width="100%"
-                        height={280}
-                        preview={false}
-                        style={{ objectFit: 'cover', borderRadius: 12 }}
-                      />
-                    </div>
-                  ))}
-                </Carousel>
-                <div className="sh-thumb-grid">
-                  {alibaba.images.map((image, index) => (
-                    <Image
-                      key={`${image}-thumb-${index}`}
-                      src={proxyUrl(image)}
-                      alt={`商品图 ${index + 1}`}
-                      width={72}
-                      height={72}
-                      className="sh-thumb"
-                    />
-                  ))}
+                {/* Main preview area */}
+                <div style={{
+                  width: '100%',
+                  height: 320,
+                  borderRadius: 12,
+                  overflow: 'hidden',
+                  background: '#fafafa',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  border: '1px solid #f0f0f0',
+                }}>
+                  <Image
+                    src={proxyUrl(previewImage)}
+                    alt={alibaba.title}
+                    style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                    preview={{ mask: '🔍 放大查看' }}
+                  />
                 </div>
+
+                {/* Main images thumbnails */}
+                {alibaba.images.length > 0 ? (
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: '#666', marginBottom: 6 }}>商品主图 ({alibaba.images.length})</div>
+                    <div className="sh-thumb-grid">
+                      {alibaba.images.map((image, index) => (
+                        <div
+                          key={`main-${index}`}
+                          onClick={() => setPreviewImage(image)}
+                          style={{
+                            width: 72, height: 72, borderRadius: 6, overflow: 'hidden',
+                            cursor: 'pointer', border: previewImage === image ? '2px solid #1677ff' : '2px solid transparent',
+                            transition: 'border-color 0.2s',
+                          }}
+                        >
+                          <img src={proxyUrl(image)} alt={`主图 ${index + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {/* Detail images thumbnails */}
+                {alibaba.detailImages.length > 0 ? (
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: '#666', marginBottom: 6 }}>商品详情图 ({alibaba.detailImages.length})</div>
+                    <div className="sh-thumb-grid">
+                      {alibaba.detailImages.map((image, index) => (
+                        <div
+                          key={`detail-${index}`}
+                          onClick={() => setPreviewImage(image)}
+                          style={{
+                            width: 72, height: 72, borderRadius: 6, overflow: 'hidden',
+                            cursor: 'pointer', border: previewImage === image ? '2px solid #722ed1' : '2px solid transparent',
+                            transition: 'border-color 0.2s',
+                          }}
+                        >
+                          <img src={proxyUrl(image)} alt={`详情图 ${index + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
